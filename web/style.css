@@ -364,3 +364,26 @@ header:has(.lab-header-control) :is(nav, .top-actions, .global-nav, .header-acti
 }
 
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Compact runner indicator and non-modal, anchored settings panel. */
+header button.lab-header-runner > .lab-runner-label {font:inherit;white-space:nowrap}
+header button.lab-header-runner[aria-expanded=true] {background:color-mix(in srgb,currentColor 9%,transparent)!important}
+.lab-runner-icon .lab-header-badge {box-sizing:border-box;display:grid;place-items:center;right:-5px;bottom:-3px;width:15px;height:15px;border:2px solid var(--surface);background:#52616b;color:#fff}
+.lab-runner-icon .lab-header-badge > svg {width:11px;height:11px}
+.lab-runner-icon .lab-header-badge[data-badge=ready] {background:#176b5b}
+.lab-runner-icon .lab-header-badge[data-badge=busy] {background:#175cd3}
+.lab-runner-icon .lab-header-badge[data-badge=unavailable] {background:#b42318}
+@media(forced-colors:active){.lab-runner-icon .lab-header-badge{background:Canvas;color:ButtonText;border-color:ButtonText}}
+#runner-dialog{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(380px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;box-shadow:0 8px 28px #0002;z-index:80;font-size:.9rem}
+@supports selector(:popover-open){#runner-dialog:not(:popover-open){display:none}}
+#runner-dialog::backdrop{background:transparent;pointer-events:none}
+.runner-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.runner-heading h2{font-size:1.1rem;margin:0}
+#runner-dialog p{margin:10px 0}
+.runner-measures{margin:14px 0 0}
+.runner-measures>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0}
+.runner-measures dt{font-weight:500}.runner-measures dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.runner-note{color:var(--muted);font-size:.83rem;line-height:1.45}
+.runner-timeout{display:grid;gap:6px;font-weight:600;margin-top:14px}
+.runner-timeout select{width:100%;min-height:44px;background:var(--paper);font:inherit;padding:8px}
+#runner-dialog .buttons{gap:8px;flex-wrap:wrap;margin-block:10px}

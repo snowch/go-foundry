@@ -195,3 +195,34 @@ change does not alter the guest or claim new execution or learning outcomes.
 ## Compact status review
 
 Equivalent UX and learning-design review applied (dedicated design/learning skills not available in this workspace). Before: Code runner had two text lines, an additional spinner on its second line, and repeated editor progress. After: one labelled 48px action with a semantic compact badge. Keyboard and touch still open the same settings dialog; status is announced independently. App status remains informational and does not promise offline access. Learner reading order remains purpose → code → output → interpretation; progress, errors, diagnostics and saved-work recovery stay at the existing editor controls. Completion and learner code failures never mean the runtime is unavailable. No pedagogical or course material changes are claimed.
+
+### Shared Code runner panel
+
+The course-wide settings panel now follows the canonical CUDA Python Lab
+runner design. The terminal icon and single-line Code runner label remain
+constant, and the compact overlay communicates not initialised, busy, ready,
+or genuine unavailability without relying on colour. Opening settings does
+not start Linux. The panel anchors to the header, remains readable at narrow
+widths, and supports Escape, explicit Close and click-away dismissal.
+
+The panel distinguishes the configured 768 MiB guest RAM from total browser
+allocation; elapsed time is measured from a successful submitted run through
+project saving, and remains visible after stopping. Existing idle choices,
+checkpoint/confirmation, editor drafts, guest workspace and backup controls
+are unchanged. The saved preference is not reset by the visual change.
+
+Direct UX and learning-flow review substituted for unavailable named skills.
+The existing interface suite passed against a local frontend fixture (the
+guest bridge was stubbed), covering run and cancellation, draft/results/progress
+retention, cross-tab ownership, saved-project restoration and failed saves,
+idle shutdown, keyboard controls, and responsive themes. Independent browser
+review additionally checked 320/390/820/1440 px in both themes, the badge geometry,
+focus restoration, panel toggle/click-away, and explicit start/guest ready/fatal
+error transitions using a guest-message fixture. Real Linux execution and a
+complete production-image build remain separate publication checks.
+
+The integration with the independently merged compact badge change retains
+its runtime failure and saved-project recovery distinctions and real-guest
+validation. The panel fits the current visual viewport, restores header focus
+after explicit startup/stop, moves focus to Close if a focused action becomes
+unavailable, and closes through the course's shared SPA route renderer.

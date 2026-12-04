@@ -22,22 +22,6 @@ const symbols = {
     viewBox: "0 -960 960 960",
     body: '<path d="m389-369 299-299q10.91-11 25.45-11Q728-679 739-668t11 25.58q0 14.58-10.61 25.19L415-292q-10.91 11-25.45 11Q375-281 364-292L221-435q-11-11-11-25.5t11-25.5q11-11 25.67-11 14.66 0 25.33 11l117 117Z"/>',
   },
-  activity: {
-    viewBox: "0 0 24 24",
-    body: '<path d="M12 2a10 10 0 1 0 10 10h-4a6 6 0 1 1-6-6z"/>',
-  },
-  neutral: {
-    viewBox: "0 0 24 24",
-    body: '<path d="M5 10h14v4H5z"/>',
-  },
-  unavailable: {
-    viewBox: "0 0 24 24",
-    body: '<path d="M10 3h4v12h-4zm0 15h4v4h-4z"/>',
-  },
-  pause: {
-    viewBox: "0 0 24 24",
-    body: '<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>',
-  },
   info: {
     viewBox: "0 0 24 24",
     body: '<path d="M11 17h2v-6h-2v6Zm1-15C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8Zm-1-11h2V7h-2v2Z"/>',
@@ -45,16 +29,23 @@ const symbols = {
 };
 const icon = (name) =>
   `<svg data-symbol="${name}" width="24" height="24" viewBox="${symbols[name].viewBox}" aria-hidden="true" focusable="false">${symbols[name].body}</svg>`;
+// Shared status overlay: Pico's 15px bottom-right badge. Glyph, not colour
+// alone, communicates the state. Update remains distinct from offline readiness.
+const badgeGlyph = {
+  saved: icon("check"),
+  ready: icon("check"),
+  busy: '<svg viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 6A4.5 4.5 0 1 1 6 1.5"/></svg>',
+  neutral: '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="2.4"/></svg>',
+  unavailable: '<svg viewBox="0 0 12 12"><path d="M5 1h2v6H5z"/><circle cx="6" cy="9.5" r="1.1"/></svg>',
+  paused: '<svg viewBox="0 0 12 12"><path d="M2.5 2h2.5v8H2.5zm4.5 0h2.5v8H7z"/></svg>',
+  update: '<svg viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M6 10V2M2.5 5.5 6 2l3.5 3.5"/></svg>',
+};
+const badge = (state) => badgeGlyph[state]
+  ? `<span class="lab-header-badge" data-badge="${state}" aria-hidden="true">${badgeGlyph[state]}</span>`
+  : "";
 const set = (node, name, value) => {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value);
 };
-
-// Match the Pico lab geometry and semantic colours. Only the runtime
-// owner sets the state; the header never derives it from a result string.
-const badgeIcons = {ready:"check",busy:"activity",neutral:"neutral",unavailable:"unavailable",paused:"pause"};
-function badge(state) {
-  return badgeIcons[state] ? `<span class="lab-header-badge" data-badge="${state}">${icon(badgeIcons[state])}</span>` : "";
-}
 
 /** Decorate existing controls; their handlers, storage and verified state stay native. */
 export function mountHeaderControls({ statusOnly = false } = {}) {
@@ -220,11 +211,13 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       visual = document.createElement("span");
       visual.className = "lab-runner-icon lab-header-visual";
       visual.setAttribute("aria-hidden", "true");
+      visual.innerHTML = icon("terminal");
       control.prepend(visual);
     }
-    if (visual.dataset.state !== state) {
-      visual.dataset.state = state;
-      visual.innerHTML = icon("terminal") + badge(state);
+    if (visual.dataset.key !== state) {
+      visual.dataset.key = state;
+      visual.querySelector(".lab-header-badge")?.remove();
+      visual.insertAdjacentHTML("beforeend", badge(state));
     }
   }
   function render() {
