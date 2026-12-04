@@ -18,9 +18,14 @@ for(const link of document.querySelectorAll('a[href],link[href]')){const href=li
 let files={}, probe, sourcePath, frame=null, image, undo=null, ready=false, manualBusy=false, current=null, savedWorkspace=null, workspaceError='', releaseLock=null, lastActivity=Date.now();
 const read=(key,fallback)=>{try{return localStorage.getItem(prefix+key)??fallback;}catch{return fallback;}};
 function save(key,value){try{localStorage.setItem(prefix+key,value);return true;}catch{return false;}}
-let restorationFailed=false;
+let restorationFailed=false, runtimeIssue='';
 let idleMinutes=Number(read('idle-minutes','30'));if(![0,5,15,30,60].includes(idleMinutes))idleMinutes=30;
-function feedback(text){$('feedback').textContent=text;$('feedback').hidden=false;}
+function feedback(text,kind='general'){const element=$('feedback');element.dataset.kind=kind;element.textContent=text;element.hidden=false;}
+function clearRecoveredRuntimeFeedback(){
+  runtimeIssue='';
+  const element=$('feedback');
+  if(element.dataset.kind==='runtime'){element.hidden=true;element.textContent='';delete element.dataset.kind;}
+}
 function post(packet,transfer=[]){frame?.contentWindow.postMessage({channel:'foundry-linux',...packet},location.origin,transfer);}
 function activity(){lastActivity=Date.now();}
 function state(){
@@ -29,8 +34,11 @@ function state(){
   $('stop-run').hidden=!current||current.kind!=='run';
   $('stop-run').disabled=['saving','stopping'].includes(current?.phase);
   const otherJob=current?.kind==='run'&&current.probeID!==probe?.id;$('active-job-note').hidden=!otherJob;$('active-job-note').replaceChildren();if(otherJob){const link=document.createElement('a');link.href=routes.lesson(probes.find(entry=>entry.id===current.probeID));link.textContent=probes.find(entry=>entry.id===current.probeID)?.title||'the running lesson';$('active-job-note').append('A run is active in ',link,'. Its output stays with that lesson.');}$('stop-run').setAttribute('aria-label',otherJob?'Stop run in '+probes.find(entry=>entry.id===current.probeID).title:'Stop run');
-  $('runner-state').textContent=active?(current?phaseLabel(current.phase):(ready?(manualBusy?'Terminal command active':'Ready'):'Starting')):'Stopped';
-  $('runner-description').textContent=current?(current.phase==='saving'?'Saving the project before returning to Ready.':current.kind==='run'?'A lesson job is active. Close this dialog to inspect Output or choose Stop run.':'The runner is restoring or saving the project. Wait for it to finish.'):manualBusy?'A terminal command is active. Wait for its prompt before submitting another run.':active?(ready?'The runner is ready for another run.':'The runner is loading or restoring your saved project.'):'The runner starts when you choose Run.';
+  const unavailable=!!runtimeIssue||restorationFailed, working=busy||starting||(active&&!ready);
+  const description=unavailable?'Unavailable':current?phaseLabel(current.phase):working?(manualBusy?'Terminal command active':'Starting'):ready?'Ready':'Stopped';
+  if($('runner-state').textContent!==description)$('runner-state').textContent=description;
+  $('runner-open').dataset.runnerState=unavailable?'unavailable':working?'busy':ready?'ready':'neutral';
+  $('runner-description').textContent=unavailable?(runtimeIssue||workspaceError||'The runner is unavailable. See Runner tools for recovery.'):(current?(current.phase==='saving'?'Saving the project before returning to Ready.':current.kind==='run'?'A lesson job is active. Close this dialog to inspect Output or choose Stop run.':'The runner is restoring or saving the project. Wait for it to finish.'):manualBusy?'A terminal command is active. Wait for its prompt before submitting another run.':active?(ready?'The runner is ready for another run.':'The runner is loading or restoring your saved project.'):'The runner starts when you choose Run.');
   $('linux-start').hidden=active;$('linux-start').disabled=!image||busy;
   $('linux-stop').hidden=!active;$('linux-stop').disabled=busy;
   $('runner-dialog').querySelector('[data-start]').disabled=active||!image||busy;
@@ -44,7 +52,7 @@ let activityToken=null,activityStarted=0;
 function updateActivityTime(){if(!$('run-progress').hidden)$('run-progress-time').textContent=Math.floor((performance.now()-activityStarted)/60000)+':'+String(Math.floor((performance.now()-activityStarted)/1000)%60).padStart(2,'0');}
 function renderActivity(){
   const task=current?.kind==='run'?current:current?.queued?.kind==='run'?current.queued:null;
-  const visible=!!current||manualBusy||starting||!!frame&&!ready;
+  const visible=!runtimeIssue&&!restorationFailed&&(!!current||manualBusy||starting||!!frame&&!ready);
   const phase=current?.phase||(!ready?'starting':'running'),token=task?.id||current?.id||frame||'starting';
   $('run-progress').hidden=!visible;$('runner-open').dataset.working=String(visible);$('runner-open').setAttribute('aria-busy',String(visible));
   $('run-source').classList.toggle('is-working',!!task||manualBusy);
@@ -89,24 +97,24 @@ function introduceRunner(){if(read('runner-introduction','')==='seen')return;$('
 $('runner-intro').addEventListener('close',acknowledgeRunner);$('runner-intro-dismiss').onclick=()=>$('runner-intro').close();$('runner-intro-settings').onclick=()=>{$('runner-intro').close();$('runner-dialog').showModal();state();};
 async function start(){
   if(frame||starting)return;
-  if(!image){feedback('Toolchain files could not be loaded. Reload while online. Your drafts are kept.');return;}
-  starting=true;introduceRunner();
+  if(!image){runtimeIssue='Toolchain files could not be loaded. Reload while online. Your drafts are kept.';feedback(runtimeIssue,'runtime');state();return;}
+  runtimeIssue='';starting=true;introduceRunner();state();
   try {
     await acquireLease();
     try {savedWorkspace=await loadWorkspace();workspaceError='';}catch{workspaceError='Saved project storage could not be opened. Nothing has been replaced. Retry Run after browser storage is available; your editor drafts are kept.';throw Error(workspaceError);}
     frame=document.createElement('iframe');frame.title='Optional Go Foundry Linux terminal';frame.src=$('external-linux').href;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads');frame.setAttribute('allow','fullscreen');frame.allowFullscreen=true;$('terminal').append(frame);
     $('session-state').textContent='Starting the runner. Your editor text has been kept.';activity();state();
-  } catch(error){releaseLock?.();releaseLock=null;current=null;feedback(error.message);state();}
+  } catch(error){releaseLock?.();releaseLock=null;current=null;runtimeIssue=error.message;feedback(error.message,'runtime');state();}
   finally{starting=false;state();}
 }
-function stop(){
-  frame?.remove();frame=null;ready=false;manualBusy=false;current=null;restorationFailed=false;releaseLock?.();releaseLock=null;
-  $('stop-dialog').close();$('session-state').textContent='Runner stopped. The saved project will be restored on its next start.';terminalVisible(false);state();
+function stop({failed=''}={}){
+  runtimeIssue=failed;frame?.remove();frame=null;ready=false;manualBusy=false;current=null;restorationFailed=false;releaseLock?.();releaseLock=null;
+  $('stop-dialog').close();$('session-state').textContent=failed||'Runner stopped. The saved project will be restored on its next start.';terminalVisible(false);state();
 }
 function requestStop(){if(!frame||current)return;$('runner-dialog').close();$('stop-dialog').showModal();}
 function checkpoint(kind='save'){
   if(!ready||!frame||current||manualBusy)return;
-  current={id:crypto.randomUUID(),type:'checkpoint',kind,command:'true',phase:'saving'};post(current);state();
+  runtimeIssue='';current={id:crypto.randomUUID(),type:'checkpoint',kind,command:'true',phase:'saving'};post(current);state();
 }
 function showFile(path){if(!Object.hasOwn(files,path))return;sourcePath=path;$('source-file').value=path;const saved=drafts.get(path)??read('source/'+path,null);$('source').value=saved??files[path];$('source-name').textContent=path;updateLines();$('draft-status').textContent=saved===null?'Starter source is open.':'An edited draft is open. To use the starter, choose Editor tools → Restore original source. Undo restore keeps your edit available.';undo=null;$('undo').hidden=true;}
 function closeOutline(returnFocus=false){
@@ -236,7 +244,7 @@ function show(id){
 function sendPending(){if(ready&&frame&&current&&current.phase==='starting'){current.phase='compiling';post({...current,type:'job'});state();}}
 function queueRun(){
   if(current||manualBusy){feedback('Wait for the current run or terminal command to finish.');return;}
-  activity();current={id:crypto.randomUUID(),type:'job',kind:'run',startedAt:performance.now(),probeID:probe.id,path:'/root/work/go-foundry/'+sourcePath,source:$('source').value,command:probe.command,phase:ready?'compiling':'starting'};
+  runtimeIssue='';activity();current={id:crypto.randomUUID(),type:'job',kind:'run',startedAt:performance.now(),probeID:probe.id,path:'/root/work/go-foundry/'+sourcePath,source:$('source').value,command:probe.command,phase:ready?'compiling':'starting'};
   results.set(probe.id,{output:'',diagnostics:'',status:''});
   if(frame&&ready)post(current);else start();state();
 }
@@ -250,11 +258,11 @@ addEventListener('message',async event=>{
   if(data.type==='activity'){activity();return;}
   if(data.type==='terminal-busy'){manualBusy=data.busy;activity();state();return;}
   if(data.type==='ready'){
-    if(savedWorkspace){
+    runtimeIssue='';if(savedWorkspace){
       // Keep the queued editor snapshot while restoring the project and its data.
       const queued=current;current={id:crypto.randomUUID(),type:'restore',kind:'restore',phase:'restoring',queued,command:''};
       const bytes=savedWorkspace.bytes.slice(0);post({...current,queued:undefined,bytes},[bytes]);
-    }else {ready=true;sendPending();}state();return;
+    }else {ready=true;clearRecoveredRuntimeFeedback();sendPending();}state();return;
   }
   if(data.type==='status'){$('session-state').textContent=data.message;return;}
   if(data.type==='snapshot'){
@@ -269,12 +277,13 @@ addEventListener('message',async event=>{
     results.set(current.probeID,{output:lines.filter(line=>!line.startsWith('Measurement:')&&!/^Building .+ with the Go compiler\.\.\.$/.test(line)).join('\n').trim(),diagnostics:diagnostics.join('\n'),status:''});renderResult();
   }
   if(data.type==='result'){
-    const finished=current;
+    const finished=current;runtimeIssue='';
     if(!data.saved)workspaceError=data.saveError||'Project saving failed. Keep the runner open. In Runner tools and project backups, choose Export work archive before stopping.';
     if(finished.kind==='restore'){
-      if(data.exitCode!==0){ready=false;restorationFailed=true;current=null;workspaceError='The saved project could not be restored. Its browser copy has been kept. Download saved project in Runner tools to keep a backup; then choose Start a fresh project if you want to replace that saved project. Editor drafts and results will be kept.';feedback(workspaceError);state();return;}
-      ready=true;current=finished.queued||null;sendPending();
+      if(data.exitCode!==0){ready=false;restorationFailed=true;current=null;workspaceError='The saved project could not be restored. Its browser copy has been kept. Download saved project in Runner tools to keep a backup; then choose Start a fresh project if you want to replace that saved project. Editor drafts and results will be kept.';feedback(workspaceError,'runtime');state();return;}
+      ready=true;clearRecoveredRuntimeFeedback();current=finished.queued||null;sendPending();
     } else {
+      if(ready)clearRecoveredRuntimeFeedback();
       if(finished.kind==='run'){
         const result=results.get(finished.probeID)||{output:data.output};let stage='Program or compilation';try{const line=(result.diagnostics||data.output||'').split('\n').findLast(line=>line.startsWith('Measurement:'));const detail=JSON.parse(line.slice('Measurement:'.length));stage=detail.execution_stage==='compiling'?'Compilation':detail.execution_stage==='testing'?'Go tests':'Program';}catch{}result.status=data.cancelled?'Run stopped.':data.exitCode===0?'Finished. Exit code 0.':stage+' failed. Exit code '+data.exitCode+'. Inspect the errors below.';results.set(finished.probeID,result);save('result/'+finished.probeID,JSON.stringify(result));
       }
@@ -284,9 +293,12 @@ addEventListener('message',async event=>{
     }state();
   }
   if(data.type==='error'){
-    if(!data.id){current=null;stop();feedback(data.message+' Choose Run to retry.');return;}
+    if(!data.id){current=null;stop({failed:data.message+' Choose Run to retry.'});feedback(runtimeIssue,'runtime');return;}
+    if(data.id!==current?.id)return;
+    if(current?.kind==='restore'){ready=false;restorationFailed=true;workspaceError='The saved project could not be restored. Download the saved project for backup, then choose Start a fresh project to recover. Editor drafts are kept.';}
+    runtimeIssue=data.message;
     if(current?.kind==='run')results.set(current.probeID,{output:data.message,status:'The runner could not complete this request. Your editor draft is kept.'});
-    current=null;feedback(data.message);state();
+    current=null;feedback(data.message,'runtime');state();
   }
 });
 $('theme').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('go-foundry-theme',document.documentElement.dataset.theme);}catch{}theme();};
@@ -345,7 +357,7 @@ async function init(){
     $('external-linux').href=new URL(image.terminal_url,siteURL).href;$('setup-command').textContent='cd /root/work/go-foundry && go version';
     document.querySelectorAll('[data-series-home]').forEach(link=>link.href=routes.home());
     $('version').textContent=JSON.stringify({commit:version.commit,go:image.go_version,toolchain_image:image.id,image_total_bytes:image.bytes,note:'All runtime assets are served by this course. No verified offline copy is offered yet.'},null,2);renderRoute();state();
-  }catch(error){feedback('Course files could not be loaded. Reload while online. Your drafts are kept.');$('linux-start').disabled=true;}
+  }catch(error){runtimeIssue='Course files could not be loaded. Reload while online. Your drafts are kept.';feedback(runtimeIssue,'runtime');$('linux-start').disabled=true;state();}
   try{const result=await fetch(new URL('validation.json',siteURL)).then(response=>response.json());$('evidence-summary').textContent=result.summary;const table=document.createElement('table');for(const rowData of [['Check','Observed wait','Result'],...(result.results||[]).map(row=>[row.name,row.host_seconds==null?'Not measured':row.host_seconds.toFixed(2)+' seconds',row.status])]){const row=document.createElement('tr');for(const value of rowData){const cell=document.createElement(table.children.length?'td':'th');cell.textContent=value;row.append(cell);}table.append(row);}$('timings').append(table);}catch{$('evidence-summary').textContent='No published runtime measurements are available.';}
 }
 init();
