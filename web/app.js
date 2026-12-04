@@ -20,7 +20,12 @@ const read=(key,fallback)=>{try{return localStorage.getItem(prefix+key)??fallbac
 function save(key,value){try{localStorage.setItem(prefix+key,value);return true;}catch{return false;}}
 let restorationFailed=false, runtimeIssue='';
 let idleMinutes=Number(read('idle-minutes','30'));if(![0,5,15,30,60].includes(idleMinutes))idleMinutes=30;
-function feedback(text){$('feedback').textContent=text;$('feedback').hidden=false;}
+function feedback(text,kind='general'){const element=$('feedback');element.dataset.kind=kind;element.textContent=text;element.hidden=false;}
+function clearRecoveredRuntimeFeedback(){
+  runtimeIssue='';
+  const element=$('feedback');
+  if(element.dataset.kind==='runtime'){element.hidden=true;element.textContent='';delete element.dataset.kind;}
+}
 function post(packet,transfer=[]){frame?.contentWindow.postMessage({channel:'foundry-linux',...packet},location.origin,transfer);}
 function activity(){lastActivity=Date.now();}
 function state(){
@@ -92,14 +97,14 @@ function introduceRunner(){if(read('runner-introduction','')==='seen')return;$('
 $('runner-intro').addEventListener('close',acknowledgeRunner);$('runner-intro-dismiss').onclick=()=>$('runner-intro').close();$('runner-intro-settings').onclick=()=>{$('runner-intro').close();$('runner-dialog').showModal();state();};
 async function start(){
   if(frame||starting)return;
-  if(!image){runtimeIssue='Toolchain files could not be loaded. Reload while online. Your drafts are kept.';feedback(runtimeIssue);state();return;}
+  if(!image){runtimeIssue='Toolchain files could not be loaded. Reload while online. Your drafts are kept.';feedback(runtimeIssue,'runtime');state();return;}
   runtimeIssue='';starting=true;introduceRunner();state();
   try {
     await acquireLease();
     try {savedWorkspace=await loadWorkspace();workspaceError='';}catch{workspaceError='Saved project storage could not be opened. Nothing has been replaced. Retry Run after browser storage is available; your editor drafts are kept.';throw Error(workspaceError);}
     frame=document.createElement('iframe');frame.title='Optional Go Foundry Linux terminal';frame.src=$('external-linux').href;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads');frame.setAttribute('allow','fullscreen');frame.allowFullscreen=true;$('terminal').append(frame);
     $('session-state').textContent='Starting the runner. Your editor text has been kept.';activity();state();
-  } catch(error){releaseLock?.();releaseLock=null;current=null;runtimeIssue=error.message;feedback(error.message);state();}
+  } catch(error){releaseLock?.();releaseLock=null;current=null;runtimeIssue=error.message;feedback(error.message,'runtime');state();}
   finally{starting=false;state();}
 }
 function stop({failed=''}={}){
@@ -257,7 +262,7 @@ addEventListener('message',async event=>{
       // Keep the queued editor snapshot while restoring the project and its data.
       const queued=current;current={id:crypto.randomUUID(),type:'restore',kind:'restore',phase:'restoring',queued,command:''};
       const bytes=savedWorkspace.bytes.slice(0);post({...current,queued:undefined,bytes},[bytes]);
-    }else {ready=true;sendPending();}state();return;
+    }else {ready=true;clearRecoveredRuntimeFeedback();sendPending();}state();return;
   }
   if(data.type==='status'){$('session-state').textContent=data.message;return;}
   if(data.type==='snapshot'){
@@ -275,9 +280,10 @@ addEventListener('message',async event=>{
     const finished=current;runtimeIssue='';
     if(!data.saved)workspaceError=data.saveError||'Project saving failed. Keep the runner open. In Runner tools and project backups, choose Export work archive before stopping.';
     if(finished.kind==='restore'){
-      if(data.exitCode!==0){ready=false;restorationFailed=true;current=null;workspaceError='The saved project could not be restored. Its browser copy has been kept. Download saved project in Runner tools to keep a backup; then choose Start a fresh project if you want to replace that saved project. Editor drafts and results will be kept.';feedback(workspaceError);state();return;}
-      ready=true;current=finished.queued||null;sendPending();
+      if(data.exitCode!==0){ready=false;restorationFailed=true;current=null;workspaceError='The saved project could not be restored. Its browser copy has been kept. Download saved project in Runner tools to keep a backup; then choose Start a fresh project if you want to replace that saved project. Editor drafts and results will be kept.';feedback(workspaceError,'runtime');state();return;}
+      ready=true;clearRecoveredRuntimeFeedback();current=finished.queued||null;sendPending();
     } else {
+      if(ready)clearRecoveredRuntimeFeedback();
       if(finished.kind==='run'){
         const result=results.get(finished.probeID)||{output:data.output};let stage='Program or compilation';try{const line=(result.diagnostics||data.output||'').split('\n').findLast(line=>line.startsWith('Measurement:'));const detail=JSON.parse(line.slice('Measurement:'.length));stage=detail.execution_stage==='compiling'?'Compilation':detail.execution_stage==='testing'?'Go tests':'Program';}catch{}result.status=data.cancelled?'Run stopped.':data.exitCode===0?'Finished. Exit code 0.':stage+' failed. Exit code '+data.exitCode+'. Inspect the errors below.';results.set(finished.probeID,result);save('result/'+finished.probeID,JSON.stringify(result));
       }
@@ -287,12 +293,12 @@ addEventListener('message',async event=>{
     }state();
   }
   if(data.type==='error'){
-    if(!data.id){current=null;stop({failed:data.message+' Choose Run to retry.'});feedback(runtimeIssue);return;}
+    if(!data.id){current=null;stop({failed:data.message+' Choose Run to retry.'});feedback(runtimeIssue,'runtime');return;}
     if(data.id!==current?.id)return;
     if(current?.kind==='restore'){ready=false;restorationFailed=true;workspaceError='The saved project could not be restored. Download the saved project for backup, then choose Start a fresh project to recover. Editor drafts are kept.';}
     runtimeIssue=data.message;
     if(current?.kind==='run')results.set(current.probeID,{output:data.message,status:'The runner could not complete this request. Your editor draft is kept.'});
-    current=null;feedback(data.message);state();
+    current=null;feedback(data.message,'runtime');state();
   }
 });
 $('theme').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('go-foundry-theme',document.documentElement.dataset.theme);}catch{}theme();};
@@ -351,7 +357,7 @@ async function init(){
     $('external-linux').href=new URL(image.terminal_url,siteURL).href;$('setup-command').textContent='cd /root/work/go-foundry && go version';
     document.querySelectorAll('[data-series-home]').forEach(link=>link.href=routes.home());
     $('version').textContent=JSON.stringify({commit:version.commit,go:image.go_version,toolchain_image:image.id,image_total_bytes:image.bytes,note:'All runtime assets are served by this course. No verified offline copy is offered yet.'},null,2);renderRoute();state();
-  }catch(error){runtimeIssue='Course files could not be loaded. Reload while online. Your drafts are kept.';feedback(runtimeIssue);$('linux-start').disabled=true;state();}
+  }catch(error){runtimeIssue='Course files could not be loaded. Reload while online. Your drafts are kept.';feedback(runtimeIssue,'runtime');$('linux-start').disabled=true;state();}
   try{const result=await fetch(new URL('validation.json',siteURL)).then(response=>response.json());$('evidence-summary').textContent=result.summary;const table=document.createElement('table');for(const rowData of [['Check','Observed wait','Result'],...(result.results||[]).map(row=>[row.name,row.host_seconds==null?'Not measured':row.host_seconds.toFixed(2)+' seconds',row.status])]){const row=document.createElement('tr');for(const value of rowData){const cell=document.createElement(table.children.length?'td':'th');cell.textContent=value;row.append(cell);}table.append(row);}$('timings').append(table);}catch{$('evidence-summary').textContent='No published runtime measurements are available.';}
 }
 init();
