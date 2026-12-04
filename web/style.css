@@ -94,9 +94,9 @@ pre{font-size:16px;line-height:1.65;margin:12px 0;background:var(--soft);border:
 #run-progress-time{font:400 14px 'IBM Plex Mono',monospace;color:#b5ccc3;white-space:nowrap}
 .run-progress progress{display:block;width:100%;height:8px;margin-block:12px;accent-color:#a3ddc2}
 .run-progress p{font-size:15px;margin:0;line-height:1.55}
-.is-working::before,#runner-open[data-working=true] small::before{content:'';display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;vertical-align:-1px;animation:runner-spin .85s linear infinite}
+.is-working::before{content:'';display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;vertical-align:-1px;animation:runner-spin .85s linear infinite}
 @keyframes runner-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.is-working::before,#runner-open[data-working=true] small::before{animation:none}}
+@media(prefers-reduced-motion:reduce){.is-working::before{animation:none}}
 .source-workspace pre{background:var(--editor-background);color:var(--editor-text);border-color:#42645b}
 .editor-focus{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .editor-focus button{font-size:15px}
@@ -317,32 +317,31 @@ header:has(.lab-header-control) :is(nav, .top-actions, .global-nav, .header-acti
 }
 .lab-header-badge {
   position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  right: -6px;
-  bottom: -5px;
-  width: 13px;
-  height: 13px;
-  color: inherit;
+  display: grid;
+  place-items: center;
+  right: -5px;
+  bottom: -3px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--surface);
   border-radius: 50%;
-  background: Canvas;
+  color: white;
 }
 .lab-header-badge > svg {
   display: block;
-  width: 13px;
-  height: 13px;
+  width: 11px;
+  height: 11px;
   fill: currentColor;
 }
-.lab-header-badge[data-badge="update"] {
-  right: -4px;
-  top: -3px;
-  bottom: auto;
-  width: 8px;
-  height: 8px;
-  background: currentColor;
-  outline: 2px solid Canvas;
+.lab-header-badge[data-badge="ready"] {background:#176b5b}
+.lab-header-badge[data-badge="busy"] {background:#175cd3}
+.lab-header-badge[data-badge="neutral"] {background:#52616b}
+.lab-header-badge[data-badge="unavailable"] {background:#b42318}
+.lab-header-badge[data-badge="paused"] {background:#946200}
+@media(prefers-reduced-motion:no-preference) {
+  .lab-header-badge[data-badge="busy"] svg {animation:lab-status-spin 1s linear infinite}
 }
+@keyframes lab-status-spin {to {transform:rotate(360deg)}}
 .header-theme-settings {
   display: flex;
   flex-wrap: wrap;
@@ -351,17 +350,20 @@ header:has(.lab-header-control) :is(nav, .top-actions, .global-nav, .header-acti
   margin-top: 16px;
 }
 @media (forced-colors: active) {
-  .lab-header-badge {
+  .lab-header-badge[data-badge] {
     background: Canvas;
     color: ButtonText;
+    border-color: ButtonText;
   }
 }
-/* Keep the two labelled utility actions together below the runner on phones. */
-@media (max-width: 600px) {
-  .header nav { justify-content: flex-start; }
 
+/* Keep the visible label on one line and preserve the 48px action target. */
+.lab-runner-label {white-space:nowrap}
+@media(max-width:600px) {
+  header button:is(.lab-header-control,.lab-header-runner) {padding:4px !important;gap:6px !important;font-size:14px !important}
 }
 
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* Compact runner indicator and non-modal, anchored settings panel. */
 header button.lab-header-runner > .lab-runner-label {font:inherit;white-space:nowrap}
@@ -372,7 +374,6 @@ header button.lab-header-runner[aria-expanded=true] {background:color-mix(in srg
 .lab-runner-icon .lab-header-badge[data-badge=busy] {background:#175cd3}
 .lab-runner-icon .lab-header-badge[data-badge=unavailable] {background:#b42318}
 @media(forced-colors:active){.lab-runner-icon .lab-header-badge{background:Canvas;color:ButtonText;border-color:ButtonText}}
-.runner-status-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #runner-dialog{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(380px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;box-shadow:0 8px 28px #0002;z-index:80;font-size:.9rem}
 @supports selector(:popover-open){#runner-dialog:not(:popover-open){display:none}}
 #runner-dialog::backdrop{background:transparent;pointer-events:none}

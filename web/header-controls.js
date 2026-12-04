@@ -166,11 +166,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       visual.dataset.key = visualKey;
       visual.innerHTML =
         icon(symbol) +
-        (state === "saved"
-          ? `<span class="lab-header-badge" data-badge="saved">${icon("check")}</span>`
-          : state === "update"
-            ? '<span class="lab-header-badge" data-badge="update"></span>'
-            : "");
+        badge(state);
       control.append(visual);
     }
     let caption = control.querySelector(":scope > .lab-header-label");
@@ -209,6 +205,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
         label.append(node);
       }
     }
+    const state = control.dataset.runnerState || "neutral";
     let visual = control.querySelector(":scope > .lab-runner-icon");
     if (!visual) {
       visual = document.createElement("span");
@@ -217,7 +214,6 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       visual.innerHTML = icon("terminal");
       control.prepend(visual);
     }
-    const state = control.dataset.runnerAvailability || "neutral";
     if (visual.dataset.key !== state) {
       visual.dataset.key = state;
       visual.querySelector(".lab-header-badge")?.remove();
@@ -232,7 +228,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       resolved() === "dark" ? "light_mode" : "dark_mode",
     );
     if (!statusOnly && document.getElementById("app-status-summary"))
-      set(offline, "aria-describedby", "app-status-summary offline-status");
+      set(offline, "aria-describedby", "offline-header-status");
     const state = offline?.dataset.offlineState || "none";
     const description = statusOnly
       ? ""
@@ -261,7 +257,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["data-offline-state", "data-runner-availability", "aria-label", "title"],
+      attributeFilter: ["data-offline-state", "data-runner-state", "aria-label", "title"],
     });
   observer.observe(root, {
     attributes: true,
