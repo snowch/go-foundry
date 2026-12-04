@@ -30,7 +30,7 @@ async function boot() {
       term.write(Uint8Array.of(byte)); const c=String.fromCharCode(byte); transcript=(transcript+c).slice(-200000); recent=(recent+c).slice(-500);
       if(manualBusy&&/foundry:[^\r\n]*# $/.test(recent)){manualBusy=false;notify('terminal-busy',{busy:false});}
       if(!ready&&recent.includes('LAB_READY')&&recent.includes('foundry:~# ')) {ready=true;status('Linux is ready.');notify('ready');}
-      if(recent.includes('LAB_EXCHANGE_FAILED'))status('Linux could not prepare its file share. Reload this terminal to retry.');
+      if(!ready&&recent.includes('LAB_EXCHANGE_FAILED')){const message='Linux could not prepare its file share. Reload this terminal to retry.';status(message);notify('error',{message});recent='';}
       if(byte===10) { const match=exportLine.trim().match(/^__FOUNDRY_EXPORT__:(export-\d+-[A-Za-z0-9_.-]+)$/); exportLine=''; if(match)download(match[1]).catch(error=>status('Export failed: '+error.message)); }
       else if(byte!==13)exportLine=(exportLine+c).slice(-500);
     });

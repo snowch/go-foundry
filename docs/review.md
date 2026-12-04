@@ -191,3 +191,7 @@ return, unchanged stopped state, no page overflow and no off-project asset
 requests. Unit and interface results are also reported in the change PR;
 browser bridge fixtures are distinct from real guest execution. This visual
 change does not alter the guest or claim new execution or learning outcomes.
+
+## Compact status review
+
+Equivalent UX and learning-design review applied (dedicated design/learning skills not available in this workspace). Before: Code runner had two text lines, an additional spinner on its second line, and repeated editor progress. After: one labelled 48px action with a semantic compact badge. Keyboard and touch still open the same settings dialog; status is announced independently. App status remains informational and does not promise offline access. Learner reading order remains purpose → code → output → interpretation; progress, errors, diagnostics and saved-work recovery stay at the existing editor controls. Completion and learner code failures never mean the runtime is unavailable. No pedagogical or course material changes are claimed.

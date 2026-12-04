@@ -4,7 +4,7 @@
 
 Run activity stays visible next to the execution controls: an indeterminate
 progress bar, the reported startup/restore/compile/run/save phase, and elapsed
-time. The Run button and header also show activity. No percentage or completion
+time. The Run button shows activity, and the header uses the compact badge described in the course design guide. No percentage or completion
 estimate is invented. Phase changes are announced politely; the elapsed clock is
 not an announcement every second. A run in another course names its owner and
 offers the existing return link. Cancellation, compiler/program errors and
@@ -139,3 +139,9 @@ An older saved project can contain the unedited previous helper source. Upgrade
 only its exact known checksum, using the helper source embedded in the running
 image; preserve any customized bytes. New store operations live in a separate
 package file, so an older restored original `store.go` remains compatible.
+
+## Compact runtime availability
+
+Use the existing Code runner control with a single-line label and the Pico lab’s compact status badge (24px terminal icon, 15px circle, 2px surface border, 11px white symbol, bottom-right offset 5px/3px). Green tick (#176b5b) means the guest is ready, blue activity (#175cd3) means an actual startup, job, cancellation or checkpoint still in progress, grey dash (#52616b) means intentionally stopped/uninitialised, red exclamation (#b42318) means unavailable due to a failure loading the host files, guest, saved project or bridge. Retry clears failed state only when real work starts. Amber pause is not used because this runner has no genuine pause control. Normal Go compilation or program errors, test failures, cancellation and completed runs retain warm Linux readiness. Save failures retain the running guest and keep their recovery instructions beside the editor.
+
+App status remains the existing informational control, with no offline-readiness claim or new runtime added. Keep a stable accessible Code runner name, a separate polite status description, 48px minimum hit target and reduced-motion support. Do not put run details in a persistent second line; they belong in the dialog and existing editor state.
