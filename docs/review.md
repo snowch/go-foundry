@@ -191,3 +191,28 @@ return, unchanged stopped state, no page overflow and no off-project asset
 requests. Unit and interface results are also reported in the change PR;
 browser bridge fixtures are distinct from real guest execution. This visual
 change does not alter the guest or claim new execution or learning outcomes.
+
+### Shared Code runner panel
+
+The course-wide settings panel now follows the canonical CUDA Python Lab
+runner design. The terminal icon and single-line Code runner label remain
+constant, and the compact overlay communicates not initialised, busy, ready,
+or genuine unavailability without relying on colour. Opening settings does
+not start Linux. The panel anchors to the header, remains readable at narrow
+widths, and supports Escape, explicit Close and click-away dismissal.
+
+The panel distinguishes the configured 768 MiB guest RAM from total browser
+allocation; elapsed time is measured from a successful submitted run through
+project saving, and remains visible after stopping. Existing idle choices,
+checkpoint/confirmation, editor drafts, guest workspace and backup controls
+are unchanged. The saved preference is not reset by the visual change.
+
+Direct UX and learning-flow review substituted for unavailable named skills.
+The existing interface suite passed against a local frontend fixture (the
+guest bridge was stubbed), covering run and cancellation, draft/results/progress
+retention, cross-tab ownership, saved-project restoration and failed saves,
+idle shutdown, keyboard controls, and responsive themes. Independent browser
+review additionally checked 320/390/820/1440 px in both themes, the badge geometry,
+focus restoration, panel toggle/click-away, and explicit start/guest ready/fatal
+error transitions using a guest-message fixture. Real Linux execution and a
+complete production-image build remain separate publication checks.
